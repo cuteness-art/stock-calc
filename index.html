@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>台股策略試算</title>
+    <style>
+        :root {
+            --color-pink: #EAC7C7;   
+            --color-blue: #A0C3D2;   
+            --color-cream: #F7F5EB;  
+            --color-beige: #EAE0DA;  
+            --card-bg: #ffffff;      
+            --text-main: #4A4A4A; 
+        }
+
+        body {
+            font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif;
+            background: var(--color-cream); 
+            margin: 0; padding: 10px; 
+            color: var(--text-main); 
+            box-sizing: border-box; 
+        }
+
+        .main-container { max-width: 600px; margin: auto; }
+        
+        .tabs { display: flex; justify-content: flex-start; margin-bottom: 12px; gap: 8px; flex-wrap: wrap; }
+        .tab-btn { 
+            flex: 1; min-width: 80px; padding: 10px 5px; border: none; background: var(--color-beige); 
+            border-radius: 30px; cursor: pointer; font-weight: bold; 
+            color: var(--text-main); font-size: 0.85em; text-align: center;
+        }
+        .tab-btn.active { background: var(--color-pink); }
+
+        .content-section { display: none; flex-direction: column; }
+        .content-section.active { display: flex; }
+
+        .result-panel { 
+            height: 120px; 
+            padding: 10px 20px; border-radius: 15px; 
+            background: var(--color-beige);
+            display: flex; flex-direction: column; 
+            justify-content: center; 
+            align-items: center;    
+            margin-bottom: 15px; 
+            box-shadow: 0 4px 10px rgba(0,0,0,0.02);
+            text-align: center;
+        }
+
+        .res-top { font-size: 0.85em; font-weight: bold; opacity: 0.7; margin-bottom: 2px; }
+        .res-big { font-size: 2.2em; font-weight: 900; margin: 2px 0; letter-spacing: -1px; }
+        .res-bottom { font-size: 0.85em; font-weight: bold; opacity: 0.8; margin-top: 4px; line-height: 1.2; }
+
+        .card { 
+            background: var(--card-bg); padding: 18px 15px; border-radius: 15px; 
+            box-shadow: 0 8px 20px rgba(0,0,0,0.03); 
+        }
+        .card h2 { margin: 0 0 15px 0; font-size: 1.1em; text-align: left; border-left: 4px solid var(--color-pink); padding-left: 10px; }
+        
+        .input-group { margin-bottom: 8px; flex: 1; }
+        .input-group label { display: block; margin-bottom: 4px; font-weight: 600; font-size: 0.8em; opacity: 0.8; }
+        
+        input[type="number"] { 
+            width: 100%; padding: 10px; border: 1px solid var(--color-beige); 
+            border-radius: 8px; box-sizing: border-box; color: var(--text-main); font-size: 1em;
+            outline: none; background: #fafafa;
+        }
+
+        .inline-settings { display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; padding-bottom: 12px; border-bottom: 1px dashed var(--color-beige); }
+        .mode-row { display: flex; align-items: center; gap: 10px; }
+        .mode-label { font-size: 0.8em; font-weight: bold; white-space: nowrap; opacity: 0.8; }
+        .mode-buttons { display: flex; gap: 8px; flex: 1; }
+        .mode-btn { flex: 1; padding: 7px 0; border-radius: 8px; border: 1.5px solid var(--text-main); background: transparent; cursor: pointer; font-weight: bold; font-size: 0.85em; text-align: center; }
+        .mode-btn.active { background: var(--color-pink); }
+        
+        /* 折扣提示樣式 */
+        .fee-hint { font-size: 0.7em; opacity: 0.6; font-weight: normal; margin-left: 2px; white-space: nowrap; }
+        
+        .discount-input { width: 65px !important; flex: none; }
+        .input-row { display: flex; gap: 10px; margin-bottom: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="main-container">
+    <div class="tabs">
+        <button id="tabBtnCompound" class="tab-btn active" onclick="switchTab('compound')">複利損益</button>
+        <button id="tabBtnRecovery" class="tab-btn" onclick="switchTab('recovery')">損益兩平</button>
+        <button id="tabBtnWithdraw" class="tab-btn" onclick="switchTab('withdraw')">回收本金</button>
+    </div>
+
+    <section id="compound" class="content-section active">
+        <div class="result-panel">
+            <div class="res-top">預估總額</div>
+            <div class="res-big" id="finalAmountVal">--</div>
+            <div class="res-bottom" id="compoundDetails">--</div>
+        </div>
+        <div class="card">
+            <h2>參數設定</h2>
+            <div class="inline-settings">
+                <div class="mode-row">
+                    <div class="mode-label">交易模式</div>
+                    <div class="mode-buttons">
+                        <button class="mode-btn btnSpot active" onclick="setTradeMode('spot')">現股</button>
+                        <button class="mode-btn btnDay" onclick="setTradeMode('day')">當沖</button>
+                    </div>
+                </div>
+                <div class="mode-row">
+                    <div class="mode-label">手續費折扣</div>
+                    <input type="number" class="discount-input feeDiscount" value="10" step="0.1">
+                    <span class="fee-hint">（例：65折填6.5，無折扣填10）</span>
+                </div>
+            </div>
+            <div class="input-group"><label>初始本金</label><input type="number" id="capital" value="100000"></div>
+            <div class="input-row">
+                <div class="input-group"><label>勝場</label><input type="number" id="wins" value="1"></div>
+                <div class="input-group"><label>敗場</label><input type="number" id="losses" value="1"></div>
+            </div>
+            <div class="input-row">
+                <div class="input-group"><label>獲利（%）</label><input type="number" id="winRate" value="10"></div>
+                <div class="input-group"><label>虧損（%）</label><input type="number" id="lossRate" value="5"></div>
+            </div>
+            <div class="input-group"><label>模擬回合數</label><input type="number" id="rounds" value="10"></div>
+        </div>
+    </section>
+
+    <section id="recovery" class="content-section">
+        <div class="result-panel">
+            <div class="res-top">預計回本所需時間</div>
+            <div class="res-big" id="daysRes">--</div>
+            <div class="res-bottom" id="actualRoiNeed">--</div>
+        </div>
+        <div class="card">
+            <h2>參數設定</h2>
+            <div class="inline-settings">
+                <div class="mode-row">
+                    <div class="mode-label">交易模式</div>
+                    <div class="mode-buttons">
+                        <button class="mode-btn btnSpot active" onclick="setTradeMode('spot')">現股</button>
+                        <button class="mode-btn btnDay" onclick="setTradeMode('day')">當沖</button>
+                    </div>
+                </div>
+                <div class="mode-row">
+                    <div class="mode-label">手續費折扣</div>
+                    <input type="number" class="discount-input feeDiscount" value="10" step="0.1">
+                    <span class="fee-hint">（例：65折填6.5，無折扣填10）</span>
+                </div>
+            </div>
+            <div class="input-group"><label>目前帳面虧損（%）</label><input type="number" id="lossPct" value="20"></div>
+            <div class="input-group"><label>預期每日平均漲幅（%）</label><input type="number" id="dailyGain" value="2" step="0.1"></div>
+        </div>
+    </section>
+
+    <section id="withdraw" class="content-section">
+        <div class="result-panel">
+            <div class="res-top">需賣股數</div>
+            <div class="res-big" id="withdrawSharesRes">--</div>
+            <div class="res-bottom" id="withdrawDetails">--</div>
+        </div>
+        <div class="card">
+            <h2>參數設定 <span style="font-size: 0.7em; font-weight: normal; opacity: 0.6; margin-left: 5px;">（不計成本）</span></h2>
+            <div class="input-group"><label>當前獲利（%）</label><input type="number" id="withdrawProfit" value="100"></div>
+            <div class="input-group"><label>當前持股總數（股）</label><input type="number" id="withdrawShares" value="1000"></div>
+        </div>
+    </section>
+</div>
+
+<script>
+    const BASE_FEE_RATE = 0.001425; 
+    let currentTaxRate = 0.003; 
+
+    function setTradeMode(mode) {
+        currentTaxRate = (mode === 'spot') ? 0.003 : 0.0015;
+        document.querySelectorAll('.btnSpot').forEach(btn => btn.classList.toggle('active', mode === 'spot'));
+        document.querySelectorAll('.btnDay').forEach(btn => btn.classList.toggle('active', mode === 'day'));
+        triggerActiveCalc();
+    }
+
+    function triggerActiveCalc() {
+        if(document.getElementById('compound').classList.contains('active')) runCompound();
+        else if(document.getElementById('recovery').classList.contains('active')) runRecovery();
+        else runWithdraw();
+    }
+
+    function switchTab(tabId) {
+        document.querySelectorAll('.content-section').forEach(s => s.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.getElementById(tabId).classList.add('active');
+        if(tabId === 'compound') document.getElementById('tabBtnCompound').classList.add('active');
+        else if(tabId === 'recovery') document.getElementById('tabBtnRecovery').classList.add('active');
+        else if(tabId === 'withdraw') document.getElementById('tabBtnWithdraw').classList.add('active');
+        triggerActiveCalc();
+    }
+
+    function getDiscount() {
+        const activeSection = document.querySelector('.content-section.active');
+        const input = activeSection ? activeSection.querySelector('.feeDiscount') : null;
+        return input ? parseFloat(input.value) : 10;
+    }
+
+    function runCompound() {
+        const discountInput = getDiscount();
+        const actualFeeRate = BASE_FEE_RATE * (discountInput / 10);
+        const roundTripCost = (actualFeeRate * 2) + currentTaxRate; 
+        const cap = parseFloat(document.getElementById('capital').value);
+        const w = parseInt(document.getElementById('wins').value);
+        const l = parseInt(document.getElementById('losses').value);
+        const wP = parseFloat(document.getElementById('winRate').value) / 100;
+        const lP = parseFloat(document.getElementById('lossRate').value) / 100;
+        const r = parseInt(document.getElementById('rounds').value);
+        if ([cap, w, l, wP, lP, r].some(isNaN)) return;
+        let currentBalance = cap;
+        for (let i = 1; i <= r; i++) {
+            for(let j=0; j<w; j++) currentBalance *= (1 + wP) * (1 - roundTripCost);
+            for(let k=0; k<l; k++) currentBalance *= (1 - lP) * (1 - roundTripCost);
+        }
+        const diff = Math.round(currentBalance - cap);
+        const totalROI = ((currentBalance - cap) / cap) * 100;
+        const sign = diff > 0 ? "+" : (diff < 0 ? "-" : "");
+        document.getElementById('finalAmountVal').innerText = "$" + Math.round(currentBalance).toLocaleString();
+        document.getElementById('compoundDetails').innerText = `${sign}$${Math.abs(diff).toLocaleString()} (${sign}${Math.abs(totalROI).toFixed(2)}%)`;
+    }
+
+    function runRecovery() {
+        const discountInput = getDiscount();
+        const actualFeeRate = BASE_FEE_RATE * (discountInput / 10);
+        const sellCostRate = actualFeeRate + currentTaxRate;
+        const lossPct = parseFloat(document.getElementById('lossPct').value) / 100;
+        const dailyGain = parseFloat(document.getElementById('dailyGain').value) / 100;
+        if (isNaN(lossPct) || isNaN(dailyGain) || dailyGain <= 0) return;
+        const initialTotalCost = 100 * (1 + actualFeeRate); 
+        const targetPrice = initialTotalCost / (1 - sellCostRate);
+        const currentPrice = 100 * (1 - lossPct);
+        const days = Math.ceil(Math.log(targetPrice / currentPrice) / Math.log(1 + dailyGain));
+        const roiNeed = ((targetPrice / currentPrice - 1) * 100).toFixed(1);
+        document.getElementById('daysRes').innerText = days + " 天";
+        document.getElementById('actualRoiNeed').innerText = `需再漲：${roiNeed}% 即可回本`;
+    }
+
+    function runWithdraw() {
+        const profitPct = parseFloat(document.getElementById('withdrawProfit').value) / 100;
+        const totalShares = parseFloat(document.getElementById('withdrawShares').value);
+        if (isNaN(profitPct) || isNaN(totalShares) || profitPct <= 0) return;
+        const sellRatio = (1 / (1 + profitPct));
+        const sellShares = Math.ceil(totalShares * sellRatio);
+        const remainingShares = totalShares - sellShares;
+        document.getElementById('withdrawSharesRes').innerText = sellShares.toLocaleString() + " 股";
+        document.getElementById('withdrawDetails').innerText = `賣 ${(sellRatio * 100).toFixed(1)}% | 剩 ${remainingShares.toLocaleString()} 股 (零成本)`;
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('input').forEach(input => {
+            input.addEventListener('input', triggerActiveCalc);
+            if(input.type === 'number') {
+                input.addEventListener('focus', function() { this.select(); });
+            }
+        });
+        triggerActiveCalc();
+    });
+</script>
+</body>
+</html>
